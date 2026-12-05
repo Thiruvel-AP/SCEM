@@ -1,0 +1,904 @@
+---
+title: "SCEM Final Coursework"
+author: "THIRUVEL ANDAGURUNATHAN PANDIAN (2677834)"
+subtitle: Task II
+output:
+  pdf_document: default
+  html_document: default
+editor_options:
+  markdown:
+    wrap: 72
+---
+
+*****
+
+## IMPORTANT NOTES: 
+- **DO NOT** change the code block names. Enter your solutions to each question into the predefined code blocks. 
+- **Don't forget to replace the placeholder value in code block "Setup" by your valid student ID number.**
+- If you want to use any packages, add their names to the vector `required.packages` in the code block "Setup". That code block will 
+automatically install those packages (if needed) and load them. Any other calls to `install.packages()`, `library()` or `require()` may result in zero marks for the activity where it happens.
+- Make sure that the data files *df.rds* and *df_holdout.rds* are located in the same folder as this file, _Task02.Rmd_.
+- Instructions for this task are provided in blue text below. Your solution should NOT be added within those text boxes, and should NOT be in blue text. **During marking, all the text within the text blocks below, with names starting with "prompt", will be removed and not visible to the marker.**
+
+```{r ID, echo=TRUE, message=FALSE, warning=FALSE}
+## We will use your student ID as the seed for the random number generator.
+MY_STUDENT_ID <- 2677834 # <-- Replace "ABCDEFG" by your student ID number (as an integer, i.e., without quotes).
+```
+
+```{r Setup, echo=TRUE, message=FALSE, warning=FALSE, cache=TRUE}
+force_reinstall_everything <- FALSE ## <--- change to TRUE to force a reinstall of 
+                                    ## all packages listed in allowed.packages
+
+## ADD ANY REQUIRED PACKAGES TO THE VECTOR BELOW
+## Note: tidyverse includes:  ggplot2, dplyr, tidyr, readr, purrr, tibble, 
+##                            stringr, forcats, and lubridate.
+allowed.packages <- c("tidyverse", 
+                      "tidymodels", 
+                      "recipes", 
+                      "parsnip", 
+                      "devtools",
+                      "bonsai", 
+                      "healthyR.ai", 
+                      "knitr", 
+                      "forcats", 
+                      "DataExplorer", 
+                      "visdat", 
+                      "rsample", 
+                      "multcomp",
+                      "dplyr"
+                      )
+
+
+## DO NOT CHANGE ANYTHING ELSE IN THIS CODE BLOCK
+for (i in seq_along(allowed.packages)){
+  if(!(allowed.packages[i] %in% installed.packages()[, 1]) || force_reinstall_everything){
+    install.packages(allowed.packages[i], 
+                     dependencies = c("Depends", "Imports"),
+                     repos = "https://cloud.r-project.org")
+  }
+  library(allowed.packages[i], character.only = TRUE)
+}
+
+knitr::opts_chunk$set(echo = TRUE, collapse=TRUE)
+ignore <- runif(1) # To initialise the PRNG
+
+cat("\nList of allowed packages (pre-loaded):\n ", paste(allowed.packages, collapse="\n  "))
+```
+
+```{r checkID, echo=TRUE}
+if(!is.numeric(MY_STUDENT_ID)){
+  stop("MY_STUDENT_ID MUST BE YOUR VALID NUMERIC ID.")
+} 
+```
+
+*****
+
+:::{#prompt .message style="color: blue;"}
+In this task you will build a full predictive pipeline for the problem described in the coursework specs. Please read each activity carefully and follow the instructions to complete your coursework.
+
+Make sure that the data file **df.rds** is placed in the same folder as this Task02.Rmd file. The data that you can use for model development in this task will then be automatically loaded and set up for you, and stored into a dataframe variable called `df`.
+:::
+
+
+```{r load_data, echo = TRUE, cache=TRUE}
+## DO NOT CHANGE ANYTHING IN THIS CODE BLOCK
+set.seed(MY_STUDENT_ID)
+df <- readRDS("df.rds") %>% sample_frac(0.6, replace = FALSE)
+```
+## Business Understandings 
+To create a predictive pipeline for **epitope prediction** using the dataset df.rds. 
+
+## Dataset Information
+Unique References: **Info_PepID** & **Info_pos** columns 
+Feature columns: columns starts with **feat_** 
+Label column: Class column 
+Grouped column: Group Column 
+*****
+
+## 1. Exploratory Data Analysis
+:::{#prompt .message style="color: blue;"}
+**Note**: It is expected that this section should result in no more than 600-ish words (possibly less; not counting the code blocks).
+
+Add here your exploratory data analysis. Your solution should include both your code (which markers must be able to run independently) and your rationale for each exploratory step. In general, your EDA steps should include:
+
+- A short justification of what a given plot or statistical summary is intended to reveal about the data.
+
+- A code block implementing your EDA step.
+
+At the end of your EDA section, you should also include a short commentary on what your data exploration revealed about the data, and which pre-processing steps may be required based on that.
+
+You can use as many code blocks as needed, but don't overdo it (remember - everything needs to have a proper rationale). 
+
+# EDA Pipeline 
+
+1. Check number of observations, number of variables, variable types and the balance of the Class attribute
+
+  To check the details of the given dataset, use the glimpse() function to view the column names, the number of rows and columns, and the type of each column. 
+
+  To know more about the column's class, the table() method and check the unique identifier detail by counting the number of unique values with n_distinct(). 
+
+  To check the balances of the target "Class" column,  to use the bar graph to plot the percentage of the values. 
+
+```{r, cache=TRUE, echo=TRUE}
+  
+  # Get the glimpse of the df 
+  glimpse(df)
+
+  # I commented the glimpse because, the entire glimpse occupies hardly 5 pages, 
+    # of the entire PDF. But I analyzed the glimpse during the EDA report.
+
+  # Get the number of rows and columns 
+  print("Dimension of the df")
+  dim(df)
+  
+  # Get the insight about the columns 
+  table(sapply(df, class))
+  
+  # Check the number of unique values in the info pep id column 
+  print("Number of unique values in pep id")
+  n_distinct(df$Info_PepID)
+
+  # Check the number of unique values in the info pos id column   
+  print("Number of values in pos id")
+  n_distinct(df$Info_pos)
+  
+  
+  # Summarize it as a dataframe and plot the bar graph 
+  class_counts.df = as.data.frame(prop.table(table(df$Class)) * 100)
+  class_counts.df
+  colnames(class_counts.df) = c("Class", "Count_percentage")
+  
+  ggplot(class_counts.df, aes(x = Class, y = Count_percentage, fill = Class)) +
+  geom_bar(stat = "identity") +
+  geom_text(aes(label = round(Count_percentage, 1)),
+            vjust = -0.5) + 
+  labs(title = "Class Distribution", x = "Class", y = "Count_percentage") + 
+  theme(panel.grid.major.x = element_blank())
+
+```   
+  From the results, I inferred there are 7403 rows and 390 columns. The dimension of the data is 7403 × 390. 
+
+  The target column is the binary class with the values of -1 and 1. Apart, there are two character columns with one identifier, i.e., Info_PepID, one factor column, one integer column and 396 numeric columns. 
+
+  From the bar graph, I inferred that the target column, Class, is not imbalanced. It's balanced by an approximate proportionality of 59:41.
+ 
+ To reduce the column size for the modelling,  to use the PCA to reduce the number of columns. 
+
+2. Check the missing values of the columns 
+
+  To check the NA values across all the columns of the data, extract all the features which start with "feat_" and the target column, Class, combined with both the identifier columns.  
+  To create a method called "segregate_NA_Columns", which gets the count of the NA values in each column and calculates the percentage of NA values. Plot the bar graphs of NA value.  
+
+```{r, echo=TRUE, cache=TRUE}
+
+# Create a function to Segregate the columns with NA values
+# Return the new dataframe 
+segregate_NA_Columns = function(df.current, compare.value){
+  
+  # Extract the columns names with NA values by checking the number of na values in a columns is greater than 0.     
+  na.columns = colnames(df.current)[colSums(is.na(df.current)) > 0]
+  
+  # Segregate the columns and create a new data frame 
+  df.with_na = df.current[,na.columns]
+  
+  print(dim(df.with_na))
+  
+    # Create a new dataframe with the percentage of missing values in each columns as na.data
+  na.data = data.frame(
+    Var = as.factor(names(df.with_na)),
+    Percent.na = sapply(df.with_na, function(x) { 100 * mean(is.na(x)) })
+  ) %>%
+    mutate(Var = fct_reorder(Var, Percent.na, .desc = TRUE))
+  
+  # Get the glimpse of the percentage data
+  table(na.data)
+  
+  # Filter the data with na values greater then 50% and store it in na.data.filtered
+  na.data.filtered = na.data[na.data$Percent.na > compare.value, ]
+  
+  # Print the dimension of the percentage data filtered more then compare.value missing values
+  print(dim(na.data.filtered))
+  
+  # Plot the bar chart 
+  print(
+  ggplot(na.data.filtered, aes(x = Var, y = Percent.na)) +
+  geom_bar(stat = "identity") +
+  theme_minimal() +
+  coord_flip() +
+  ylab("Percent NA") +
+  xlab("Columns with NA") +
+  theme(panel.grid.major.x = element_blank() )
+  )
+}
+
+# Get all the feature columns starts with "feat_" and Store it as a feature.df 
+df.features = df %>%
+      dplyr::select(starts_with("feat_")) %>%
+      dplyr::select(where(is.numeric)) 
+
+# Initial method to check the NA values for all the feature columns 
+segregate_NA_Columns(df.current = df.features, compare.value = 0.05)
+
+# Check the NA values in the lables columns and Id columns 
+df.label_and_id = df %>% dplyr::select(Info_PepID, Info_pos, Class) 
+
+# Initial method to check the NA values for all the feature columns 
+segregate_NA_Columns(df.current = df.label_and_id, compare.value = 0.00)
+
+```
+  The logged data of the na.data dataframe shows us there are 271 columns with NA values out of all the feature columns. 
+
+  There are 21 columns with more than 0.05% with the NA values. Three columns with an approximate of 0.065% NA values, and feat_local_CTDD_prop3.G1.residue25 has 0.08% of the missing values. 
+
+  There are no missing values in the target column Class and Info_PepID. The Info_pos column has 0.15% of missing values. 
+
+3. Check the missing values in each rows. 
+
+  To check the NA values across all of the rows of the data for the entire dataframe by checking the NA values across every row and getting the count of the NA values. Then  to plot the bar graph by the range of NA values. 
+
+```{r, echo=TRUE, cache=TRUE,}
+
+  # Extract the rows names with NA values by checking the number of na values in a columns is greater than 0.     
+  na.rows = row.names(df)[rowSums(is.na(df)) > 0]
+  
+  # Segregate the columns and create a new data frame 
+  df.with_na_rows = df[na.rows,]
+  
+    # Create a new dataframe with the percentage of missing values in each columns as na.data
+  na.data = data.frame(
+    Var = as.factor(names(df.with_na_rows)),
+    count_na = sapply(df.with_na_rows, function(x) { sum(is.na(x)) })
+  ) %>%
+    mutate(Var = fct_reorder(Var, count_na, .desc = TRUE))
+  
+  # Count the number of NA in each rows and break into different ranges to plot it. 
+  na_data_filtered = na.data %>%
+  mutate(NA_Group = cut(
+    count_na,
+    breaks = c(0, 2, 4, 6, 8, Inf),
+    labels = c("0–2", "2-4", "4-6", "6-8", ">8"),
+    include.lowest = TRUE
+  )) %>%
+  count(NA_Group, name = "Num_Rows")
+  
+  # Plot the bar chart 
+  ggplot(na_data_filtered, aes(x = NA_Group, y = Num_Rows)) +
+  geom_bar(stat = "identity") +
+  theme_minimal() +
+  ylab("Number of Rows") +
+  xlab("Range of NA") +
+  theme(panel.grid.major.x = element_blank())
+```
+  From the bar graph, I inferred,  
+    More than 300 rows with less than 2 missing values.  
+    Approximately 50 rows with three to four missing values. 
+    Approximately 5 rows with five to six missing values. 
+
+  The analysis of NA values in the rows and columns indicates a minimal percentage of NA values in each row and column. So,  to use the statistical method, the trimmed mean method, to impute the missing NA values.
+
+3. Check the presence of outlier values in the numerical features
+
+  To detect the outliers of the high-dimensional dataset with 390+ columns, by using the univariate analysis with Median Absolute Deviation (MAD) z-score or modified z-score to get the outliers in the feature columns.
+
+Reference: Outlier Detection Techniques in Data Analysis (<https://medium.com/@fawwazmts/z-score-and-modified-z-score-f689296e4d3a>)
+
+   To separate all the numerical feature columns, then calculate the MAD for each quantile to filter the outliers in each column. 
+
+  Then count the outliers in each feature and plot the histogram to know the pattern of the outlier in each column.
+
+```{r, echo=TRUE, cache=TRUE}
+
+  # Compare it with the threshold value and Store it in features.ZScore
+  features.ZScore = df.features %>%
+              lapply(
+                function(x) (x - median(x, na.rm = TRUE)) / mad(x, na.rm = TRUE)
+                ) %>%
+              as.data.frame() %>%
+              mutate(
+                row.id = 1:nrow(.)
+              )
+  
+  # Threshold value 
+  threshold.value = 3.5
+  
+  # Create a new dataframe as outliers and filter the outliers 
+  outliers = features.ZScore %>% 
+      pivot_longer(cols = -row.id,
+                 names_to = "features",
+                 values_to = "features.z_score") %>%
+      mutate(outlier = abs(features.z_score) > threshold.value)
+
+  # Filter the columns with outliers from the rest of the columns and Store it in a features.outliers
+  features.outliers = outliers %>% 
+    group_by(features) %>%
+    summarise(outliers_count = sum(outlier, na.rm = TRUE)) %>%
+    as_tibble()
+  
+  # Plot the point graphs to plot the count of the ouliers in the each columns 
+  ggplot(features.outliers, aes(x = outliers_count)) +
+  geom_histogram(bins = 50, color = "white") +
+  scale_x_continuous(labels = comma) +
+  labs(title = "Distribution of outlier counts (per feature)",
+       x = "Outlier count per feature", y = "Number of features") +
+  theme_minimal()
+```
+  From the bar graph, I have inferred that,  
+    Approximately 150 features have less than 20 outliers.
+    Approximately 100 features have a range from 20 to 50 outliers.
+    Approximately 50 features have a range from 50 to 100 outliers. 
+    Approximately 30 features have a range from 100 to 200 outliers.
+    Approximately 15 features have a range from 200 to 400 outliers.
+    Approximately 3 features have a range from 2000 to 2500 outliers.
+    Approximately 3 features have a range from 3000 to 3300 outliers.
+
+   Most features have low outlier counts, since most of the columns have negligible (< 100) outliers. so I use the winsorisation method to remove the outliers during the preprocessing.    
+4. Check the scale of the numerical features 
+
+  To check the scale of all the numerical features, I am using the distance between the mean and SD of each column, which gives the scale of the values. 
+
+   to separate all the numerical feature columns, then I calculate the mean and SD of each column, and then find the distance range by calculating the difference between the mean and SD for each column. 
+
+  With the data, I plot the histogram plot to know the scale of the values in columns. 
+
+```{r, echo=TRUE, cache=TRUE}
+
+    # Create a dataframe as df.sd to summarise mean and 
+      # SD for each numeric column, grouped by Info_group
+  df_sd_range = data.frame(
+                Features = colnames(df.features[, -1]),            
+                SD = sapply(df.features[, -1], function(x) sd(x, na.rm = TRUE)),
+                Mean = sapply(df.features[, -1], function(x) mean(x, na.rm = TRUE))
+                ) %>% 
+                mutate( 
+                  Range = abs(Mean - SD), 
+                  log_Range = log10(Range + 1e-12)
+                  )
+  
+  # Plot the point graphs to plot 
+  ggplot(df_sd_range, aes(x = log_Range)) +
+  geom_histogram(bins = 50, color = "white") +
+  scale_x_continuous(labels = comma) +
+  labs(title = "Distribution of Scale (per feature)",
+       x = "Scale values per feature", y = "Number of features") +
+  theme_minimal()
+
+``` 
+
+From the bar graph, I have inferred that,  
+	Most of the columns lie in the range of the -2.5 to +2.5 scale. 
+	Some of the columns lie in the range of the -5 to +5 scale. 
+	Less than 10 columns have a very large-scale value of -7. 	
+
+  This infers that the scale of most data is in the range of -5 to 5, with a few extending to around -7, which indicates that the overall scale of the data is relatively moderate, with most features centered around zero. 
+
+   So the normalization method is use to normalize the features and labels between 0 and 1, which is better for the model to understand the patterns in the data.
+   
+5. Check the columns with more capable for the model to train 
+
+  To check the columns with more capability for the model to train, I am using Blocked ANOVA to find the p-values across every feature blocked by the Label Class columns. 
+  
+  With the p-values from the Blocked ANOVA, I plan to compare it with the threshold value of 0.05 to get to know the feature columns which provide more information to the model to predict the label Class. 
+   
+   
+```{r}
+
+# Iterate through the feature columns in the dataframe df.features 
+run.ANOVA_each_columns = map_df(names(df.features), function(feature) {
+  
+  # Run the ANOVA blocking by the class
+  aov_results = aov(as.formula(paste0(feature, " ~ Class")), 
+                    data = cbind(df.features, Class = factor(df$Class)))
+  
+  # Get the P-values of the from the results of the ANOVA and 
+    #store it in the variable p.values
+  p.values = summary(aov_results)[[1]][["Pr(>F)"]][1]
+  
+  # Create a tible with the features and p values and store it in result.df
+  result.df = tibble(Feature = feature, p_value = p.values)
+})
+
+# Store the results of the ANOVA in results variable 
+results = run.ANOVA_each_columns
+
+# Create a tibble as classified.results to check the number of 
+  # columns which is greater than the threshold values i.e. 0.05. 
+classified.results = tibble(
+  Category = c("p < 0.05", "p >= 0.05"),
+  Count = c(
+    sum(results$p_value < 0.05),
+    sum(results$p_value >= 0.05)
+  )
+)
+
+classified.results
+
+# Plot the bar chart for the results.  
+ggplot(classified.results, aes(x = Category, y = Count)) +
+  geom_bar(stat = "identity") +
+  theme_minimal() +
+  ylab("Features") +
+  xlab("Range of p-values") +
+  geom_text(aes(label = Count), vjust = -0.5) + 
+  theme(panel.grid.major.x = element_blank())
+
+```
+  From the results of the bar graphs, I inferred that
+	  Out of the 385 features, 245 feature columns have p-values less than 0.05, indicating they provide more information to the model about the label class.
+	  To reduce these columns, I plan to use the PCA as the dimensionality reduction technique to deal with the correlated columns and less informative columns. 
+    
+:::
+
+*****
+
+## 2. Data preprocessing and feature engineering
+
+:::{#prompt .message style="color: blue;"}
+**Note**: It is expected that this section should result in no more than 400-ish words (possibly less; not counting the code blocks). 
+
+Add here your data pre-processing and feature selection/engineering steps. Your solution should include both your code (which markers must be able to run independently) and your rationale. In general, your steps should include:
+
+- A short justification of which insight from your EDA is motivating a given data transformation.
+
+- A code block implementing your pre-processing step.
+
+**In addition** to the regular data transformations emerging from the insights you gathered during EDA, this section must contain the  splitting off of a test set that you'll use later for final performance assessment  (check the CW specs for details).
+
+At the end of this section you should also include a short commentary on what changes the pre-processing has induced in your data (i.e., what did the data "look like" before this step vs. what it "looks like" afterwards.
+
+You can use as many code blocks as needed, but don't overdo it (remember - everything needs to have a proper rationale). If you compare different pre-processing options, make sure to make it clear, and to indicate at the end which option you selected, and why. 
+
+**Note**: In this section you'll be basically defining which data transformations you will later incorporate into your predictive pipeline. When you build the pipeline in the next section, you'll encapsulate all those steps (together with the model) into a single object that you can fit and deploy as a single unit.
+
+# Preprocessing Pipeline 
+ 
+1. Data Splitting 
+
+  To split the data into test and training, using the method group_initial_split with the proposition of 0.75, in the ratio of 75 per cent of data for training the model and 25 per cent of data to evaluate the model.  
+
+   To check the balances of the target column "Class".If the class is not balanced, I will do the undersampling or oversampling. Use the factor to factor the class column to level it.
+
+```{r, echo=TRUE, cache=TRUE}
+
+  # Set the seet with the student id 
+  set.seed(MY_STUDENT_ID)
+
+  # Factorize the class variable 
+  df$Class = factor(df$Class)
+
+  # Create a variable df.split and 
+    # Invoke the method group_initial_split to split the data with 
+      # the prop of 0.75 
+  df.split = group_initial_split(
+    data = df, 
+    prop = 0.75, 
+    group = Info_group 
+  )
+  
+  # Extract the training and testing dataframe
+  df.train = training(df.split)
+  df.test = testing(df.split)
+  
+  # check that the approximate class balance was retained on both splits 
+  # Store it in class_props
+  class_props = prop.table(table(df.train$Class))
+  
+  class_props
+```
+  I split the data into test and train datasets with a proportion of 75:25, using grouped sampling on the Info_group column. This splitting occurs before any subsequent data pre-processing. 
+  
+  The label column class is factored with the default level -1 and 1. 
+
+  After the splitting of the data, both the test and train data, the class variable is balanced. In the train data, the ratio is approximately 60:40, and in the test dataset, the ratio is 55:45.
+
+2. Data Preprocessing 
+
+  The data is split into test and train datasets and stored in df.test and df.train, and both the data are balanced by the class.
+
+   To remove all the columns starting with "Info_" which are not informative using the step_rm method.  
+
+  From the observation in EDA, 
+	  The NA values are minimal, less than 1 per cent in each column and row. Because of these results, I am motivated to do the statistical imputations using the trimmed mean method to fill the NA values. 
+    The outliers in most of the columns have a negligible effect, and treating them by truncating 5% of the quantile from the data.
+    The overall scale of the data is relatively moderate, and most features are centred around zero, reduce the scale by normalization method to normalize the values. 
+
+  The instance of the recipe is initialized with Class as the outcome, and I'll create the preprocessing pipeline for the training data. 
+
+
+```{r, echo=TRUE, cache=TRUE}
+
+set.seed(MY_STUDENT_ID)
+
+  # Create a list of columns to remove from the train dataset 
+  remove.cols = c(colnames(df.train)[
+    (grepl("^Info_", colnames(df.train)))])
+  
+  print(remove.cols)
+  
+  # Create a recipe from to impute the df.train and store it in df.train.imputed
+  # Factor the Class columns with the step_mutate method 
+  # Add the roles to remove the columns as columns_to_remove using update_role
+  # Remove the columns with the roles columns_to_remove using step_rm 
+  # Impute the missing values to all the numerical columns using  the method step_impute_mean
+  # Remove the outliers in the data by removing 5% of quantile using step_hai_winsorized_truncate 
+  # Scale the data 
+  # Prepare the imputed trained column using prep method 
+  df.train.imputed = recipe(Class ~ ., data = df.train) %>%
+    update_role(remove.cols, new_role = "columns_to_remove") %>%
+    step_rm(has_role("columns_to_remove")) %>%
+    step_impute_mean(all_numeric_predictors(), trim = 0.1) %>%
+    step_hai_winsorized_truncate(all_numeric_predictors(), fraction = 0.05) %>%
+    step_normalize(all_numeric_predictors())
+    
+  
+  df.train.imputed
+```
+
+  After the preprocessing, 
+    The columns starting with "Info_" are removed. 
+    NA values are imputed with the trimmed mean with 0.1% of trim.        
+    All the numerical columns are truncated with the 5% of truncation. 
+    All the numerical columns are normalized with the mean of 0 and sd of 1. 
+    
+  The recipe for train data is created and stored in df.train.imputed. 
+:::
+
+
+*****
+
+## 3. Modelling
+
+:::{#prompt .message style="color: blue;"}
+**Note**: It is expected that this section should result in no more than 400-ish words (possibly less; not counting the code blocks).
+
+Add here your modelling steps. Your solution should include both your code (which markers must be able to run independently) and your rationale. This section must include:
+
+- The fitting of a preliminary model on your preprocessed training data (to estimate some baseline performance level and to make sure your data is ready for modelling). Make this a simple model - logistic regression, decision trees or kNN are good options (but other may be used instead, if you prefer).
+
+- The building of a predictive pipeline encapsulating all the learned/learnable aspects of your solution. This should result in a pipeline-type object that uses your raw training data (post EDA and test set splitting, but prior to any preprocessing), fits all your preprocessing transformations (incl. dimensionality reduction) and the predictive model using that data, and can then be used to ingest your test data (or any new data in the same format) and generate predictions for each entry. 
+
+Please refer to the CW specs for other requirements of this step (including, e.g., the addition of a dimensionality reduction step into your pipeline).
+
+You can use as many code blocks as needed, but don't overdo it (remember - everything needs to have a proper rationale). If you compare different models, make sure to make it clear, and to indicate at the end which pipeline option is your final selected one.
+
+# ML Pipeline 
+
+1. Dimensionality Reduction 
+
+  There are 385 predictors columns in the recipe, and it's not easy for the model to generalise the patterns in the high-dimensional data. So  to use the PCA with the threshold of 0.95 to reduce the dimensions of the data. 
+
+```{r, echo=TRUE, cache=TRUE}
+
+  # Set the seet with the student id 
+  set.seed(MY_STUDENT_ID)
+
+  # Reduce the dimensional of the data with the pca with the threshold 
+      # of 0.95 and store it in the df.train.imputed_reduced
+  df.train.imputed_reduced = df.train.imputed %>%
+                                step_pca(all_predictors(), threshold = 0.95)
+    
+  # Prepare the data and store it to the df.train.imputed_reducexd.prep 
+  df.train.imputed_reduced.prep = df.train.imputed_reduced %>% prep()
+  
+  
+  summary(df.train.imputed_reduced.prep)
+  
+```
+  
+  The dimensions are reduced to 146 predictors with the one outcome after the PCA with the threshold of 95% of variability across the feature.   
+
+
+2. Preliminary predictive model
+
+  Create an instance of a decision tree with the classification as the mode and rpart as the engine for the decision tree for the base model. 
+
+```{r, echo=TRUE, cache=TRUE}
+
+# Define the base line model as decision tree ans store it in base.model 
+base.model = decision_tree() %>%
+              set_mode(mode = "classification") %>%
+              set_engine(
+                engine = "rpart", 
+                parms = list(prior = c(`-1` = class_props["-1"], `1` = class_props["1"]))
+                ) 
+
+summary(base.model)
+
+```
+
+3. Workflow pipeline 
+  
+  For the workflow pipeline, I create an instance for the workflow and fit the base model and the recipe pipeline of the training data.  
+
+```{r, echo=TRUE, cache=TRUE}
+
+# Fit the model with the data from preprocessing by workflow. 
+  # Store it in fitted.base_model
+fitted.base_model = workflow() %>%
+                add_recipe(df.train.imputed_reduced) %>%
+                add_model(base.model)
+
+summary(fitted.base_model)
+
+```
+
+4. Cross validation 
+  
+  To train the model use, the stratified K-fold cross validation with 5 folds. The stratified K-fold cross validation balances the ratio of the values in the "Class" columns while splitting it. 
+
+  References: 
+    1. 7 Techniques to Handle Imbalanced Data     (<https://www.kdnuggets.com/2017/06/7-techniques-handle-imbalanced-data.html>)
+
+    2. How to Fix k-Fold Cross-Validation for Imbalanced Classification (<https://machinelearningmastery.com/cross-validation-for-imbalanced-classification/>)
+
+
+```{r, echo = TRUE, cache=TRUE}
+
+set.seed(MY_STUDENT_ID)
+
+# Create a Stratified cross fold validation and store it in k.folds
+k.folds = vfold_cv(df.train, v = 5, strata = "Class")
+
+glimpse(k.folds)
+
+```
+
+5. Base Model Training 
+  
+  Train the base model by invoking the fit_resamples method by passing the workflow for the base model, k-fold, and metrics, including F1 score, accuracy, and ROC AUC. 
+
+  Invoke the method "collect metrics" and pass the trained model to get the metrics of the model.  
+
+```{r, echo=TRUE, cache=TRUE}
+
+# Fit the base model with the cross validation and 
+  # store the model in trained.model_base
+trained.model_base = fitted.base_model %>% 
+                        fit_resamples(k.folds, 
+                                      metrics = metric_set(f_meas))
+
+
+basemodel.metrics = collect_metrics(trained.model_base)
+
+basemodel.metrics
+```
+
+  From the trained model metrics, I inferred that, 
+	  An F1 score of 72 indicates a balance between precision and recall.
+    An accuracy of 64% indicates the model correctly classifies approximately two-thirds of the cases.
+
+6. Sophisticated Predictive Model 
+  
+  For the sophisticated model, Create an instance of a decision tree with the tree depth and minimum number of nodes to tune the hyperparameter of the model. The model has the classification as the mode and rpart as the engine. tree_depth and minimum number of nodes in the tree are the hyperparameters to tune.
+
+```{r, echo = TRUE, cache=TRUE}
+
+# define a secondary model as decision tree and store it in model.decision_tree
+model.decision_tree = decision_tree(
+  tree_depth = tune(), 
+  min_n = tune()
+  ) %>%
+  set_mode(mode = "classification") %>% 
+  set_engine(
+    engine = "rpart", 
+    parms = list(prior = c(`-1` = class_props["-1"], `1` = class_props["1"]))
+    )
+
+summary(model.decision_tree)
+
+# Fit the  with decision tree model the data from preprocessing by workflow. 
+  # Store it in fitted.model_decision_tree
+fitted.model_decision_tree = workflow() %>%
+                add_recipe(df.train.imputed_reduced) %>%
+                add_model(model.decision_tree)
+
+summary(fitted.model_decision_tree)
+
+```
+
+7. Hyper-parameter Tuning with GridSearchCV 
+  
+   I use the GridSearchCV to tune the hyperparameters of the decision tree. I created the grid by invoking the method grid_regular() and passing the parameters to tune. 
+
+  I invoke the tune_grid method to train the model and tune the parameters of the model for the training data with k-folds and F1 score as the primary metrics.   
+
+```{r, echo = TRUE, cache=TRUE}
+
+# Define the grid for the grid search CV for the dt
+dt.grid = grid_regular(
+                tree_depth(range = c(2, 30)),
+                min_n(range = c(2, 40)),
+                levels = 10
+              )
+
+
+# Train the model and store it in a model_dt.grid_search_cv
+dt.grid_search_cv = fitted.model_decision_tree %>% 
+                        tune_grid(
+                          grid = dt.grid,
+                          resamples = k.folds,
+                          metrics = metric_set(f_meas)
+                        )
+
+```
+
+8. Sophisticated Model Metrics
+
+  Invoke the method collect_metrics and pass the model trained in grid search CV to get the metrics. 
+
+```{r, echo = TRUE, cache=TRUE}
+
+# Describe the metrics of the grid search cv and store it in dtmodel.metrics
+dtmodel.metrics = collect_metrics(dt.grid_search_cv)
+
+dtmodel.metrics
+
+# Get the best metrics based on the f1 score metrics 
+dt.grid_search_cv %>% 
+  show_best(metric = "f_meas")
+```
+
+9. Best paramter from GridSearchCV
+  
+  To get the best parameter from the GridSearchCV, I invoked select_best method with the F1 scores as the primary metrics. 
+
+```{r, echo = TRUE, cache=TRUE}
+
+# Get the best parameter using the f1 score and store it in best.parameters
+best_parameters = dt.grid_search_cv %>%
+  select_best(metric = "f_meas")
+
+best_parameters
+
+# Extract the metrics of the best parameter and store it best_parameters.metrics
+best_parameters.metrics = dtmodel.metrics %>%
+  filter(.config == best_parameters$.config)
+
+best_parameters.metrics
+```
+  The best parameter of the grid search CV is "pre0_mod06_post0" with a tree depth of 4 and a minimum number of nodes of 2. 
+  
+  From the metrics, I inferred that, 
+	  An F1 score of 72 indicates a balance between precision and recall.
+    An accuracy of 60% indicates the model correctly classifies approximately two-thirds of the cases. 
+  
+10. Model with the best parameters 
+  
+  Fit the best parameter from the grid search CV by invoking the finalize_workflow method and passing the sophisticated decision tree model and best parameters. 
+
+
+```{r, echo = TRUE, cache=TRUE}
+
+# Fit the best parameter to get the best model and store it in final_model.dt
+final_model.dt = fitted.model_decision_tree %>%
+        finalize_workflow(best_parameters)
+
+final_model.dt
+```
+
+:::
+
+*****
+
+## 4. Model assessment
+
+:::{#prompt .message style="color: blue;"}
+**Note**: It is expected that this section should result in no more than 100-ish words (possibly less; not counting the code blocks).
+
+This is a short section in which you must estimate the generalisation performance of your model on the test set that you isolated at the start of your Data preprocessing step. It is also a chance for you to ensure that your pipeline object can take in new data and return the required predictions.
+
+Use your pipeline to generate predictions for your test set, and calculate the observed performance using the $F_1$-score as your main performance indicator. You can also additionally report other performance metrics if you think it's relevant.
+
+You can use as many code blocks as needed, but it's likely that this section can be completed with a single one. Make sure that your performance indicators are clearly echoed, so that a reader can easily check if after re-running your script. Add a short comment on the observed performance (is it good? Is it poor? Remember that you're not being assessed on the performance of your models, but on the soundness of your approach).
+
+1. Evaluate the Tuned model 
+
+  Fit the splits of the data to the best model using the last_fit method and collect the metrics of the best model. Extract the workflow from the best model with the extract_workflow method and pass the best model to it. 
+
+```{r, echo = TRUE, cache=TRUE}
+
+# Fit the best model with the trained data to get the best model and store it in final_fitted_model_dt
+final_fitted_model_dt = final_model.dt %>%
+                last_fit(df.split, 
+                         metrics = metric_set(f_meas, accuracy))
+
+# Fitted model metrics 
+final_fitted_model_dt$.metrics
+
+```
+
+  After evaluation with the test data, the metrics of the fitted model with the best parameter metrics are inferred below.  
+	  An F1 score of 66 in the test data. In the training data, the F1 score is 73. The scores drop ~7.
+    An accuracy of 55% in the test data. In the training data, the accuracy is 60%. 
+    
+2. Evaluating the Un-tuned model 
+
+  Fit the splits of the data to the un-tuned model using the last_fit method and collect the metrics of the model. Extract the workflow from the best model with the extract_workflow method and pass the best model to it. 
+
+```{r, echo = TRUE, cache=TRUE}
+
+# Fit the best model with the trained data to get the un-tuned model and 
+  # store it in final_fitted_base_model_dt
+final_fitted_base_model_dt = fitted.base_model %>%
+                last_fit(df.split, 
+                         metrics = metric_set(f_meas, accuracy))
+
+# Fitted model metrics 
+final_fitted_base_model_dt$.metrics
+
+```
+
+  After evaluation with the test data, the metrics of the fitted model with the best parameter metrics are inferred below.  
+	  An F1 score of 67 in the test data. In the training data, the F1 score is 72.9. The scores drop ~5.
+    An accuracy of 57% in the test data. In the training data, the accuracy 64%. 
+  
+  The above results of the evaluation clearly state the Un-tuned model is performing better on the unseen test data than the tuned model. The drop of the F1 scores is comparatively low compared to the tuned method. So I choose the base model as the best model. 
+    
+```{r}
+
+# Extract the workflow of the best model and store it in final_model.wf
+final_model.wf = final_fitted_model_dt %>% extract_workflow()
+
+```
+:::
+
+*****
+
+## 5. Model deployment
+
+:::{#prompt .message style="color: blue;"}
+**Note**: This section is not expected to have much text in it, only the code and the results.
+
+Finally, in this section you'll generate predictions for some data for which you do not know the class labels. This simulates the real-life scenario in which your model needs to be deployed to generate new predictions for new, unknown data (after all, if the labels were known, we wouldn't need a model).
+
+Make sure that the data file __df_holdout.rds__ is placed in the same folder as this Task02.Rmd file. The new data will then be automatically loaded and set up for you, and stored into a dataframe variable called `df_holdout`, with the same columns as the original `df` that was loaded at the start of this task.
+
+- Use your fitted pipeline to generate predictions for this new data.
+
+- Build a new data frame called containing the following columns:
+    - `Info_PepID` (taken from df_holdout)
+    - `Info_pos`  (taken from df_holdout)
+    - `Predicted_class` (with the predictions produced by your pipeline)
+
+- Save your predictions dataframe to a file called __mypreds.rds__. You will be able to submit this file, and it will be used to give you some feedback on the actual performance of your pipeline on new data.
+:::
+
+```{r load_holdout, echo = TRUE, cache=TRUE}
+## DO NOT CHANGE ANYTHING IN THIS CODE BLOCK
+df_holdout <- readRDS("df_holdout.rds")
+
+head(df_holdout)
+```
+
+```{r, echo = TRUE, cache=TRUE}
+
+# Predict the data and store it in df_hangout.predicted
+df_hangout.predicted = predict(final_model.wf, 
+                          new_data = df_holdout, 
+                          )
+head(df_hangout.predicted)
+```
+
+```{r, echo = TRUE, cache=TRUE}
+
+# Create a new dataframe as df_hangout.predicted.final and 
+df_hangout.predicted.final = data.frame(
+    Info_PepID = df_holdout$Info_PepID, 
+    Info_pos = df_holdout$Info_pos,
+    Predicted_class = df_hangout.predicted$.pred_class
+)
+
+
+head(df_hangout.predicted.final)
+```
+
+```{r, echo = TRUE, cache=TRUE}
+
+# Export the df_hangout.predicted.final as the RDS file 
+saveRDS(df_hangout.predicted.final, file = "mypreds.rds")
+
+```
+                      
+*****
+*****
+
+### =========== End of Task II ===========

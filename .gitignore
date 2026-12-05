@@ -1,0 +1,39 @@
+# ---- R session / workspace files ----
+.RData
+.Rhistory
+.Rproj.user/
+.Ruserdata
+*.Rproj
+
+# ---- Data (not redistributable) ----
+*.rds
+*.RDS
+*.csv
+*.xlsx
+*.xls
+
+# ---- knitr / R Markdown build artefacts ----
+*_cache/
+*_files/
+*.log
+*.aux
+*.out
+*.toc
+*.tex
+*.html
+*.knit.md
+*.utf8.md
+
+# ---- University-provided material (questions, marking schemes, templates) ----
+TASK I.pdf
+TASK II.pdf
+marking scheme*
+Task01_checkfile.Rmd
+CheckRun_file.R
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

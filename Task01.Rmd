@@ -1,0 +1,787 @@
+---
+title: "SCEM Final Coursework"
+author: "THIRUVEL_ANDAGURUNATHAN_PANDIAN (2677834)"
+subtitle: Task I
+output:
+  pdf_document: 
+    latex_engine: xelatex
+  html_document: default
+editor_options:
+  markdown:
+    wrap: 72
+---
+
+*****
+
+## IMPORTANT NOTES: 
+- **DO NOT** change the code block names. Enter your solutions to each question into the predefined code blocks. 
+- **DO NOT** add calls to `install.packages()` or load any additional packages in your code blocks. Calls to `install.packages()` may result in zero marks for the activity where it happens.
+- **DO NOT** load any additional packages. All packages allowed and required for this coursework are already loaded in the **Setup** code block. Use of other packages may result in execution errors when marking, which can result in zero marks for one or more activities.
+- **Don't forget to replace the placeholder value in code block "ID" by your valid student ID number.**
+- Instructions for this task are provided in blue text below. Your solution should NOT be added within those text boxes, and should NOT be in blue text. **During marking, all the text within the text blocks below, with names starting with "prompt", will be removed and not visible to the marker.**
+
+```{r ID, echo=FALSE, message=FALSE, warning=FALSE}
+## We will use your student ID as the seed for the random number generator.
+MY_STUDENT_ID <- 2677834 # <-- Replace "ABCDEFG" by your student ID number (as an integer, i.e., without quotes).
+```
+
+```{r Setup, echo=FALSE, message=FALSE, warning=FALSE, cache=TRUE}
+force_reinstall_everything <- FALSE ## <--- change to TRUE to force a reinstall of 
+                                    ## all packages listed in allowed.packages, plus
+                                    ## the ExpDE assessment package
+
+force_install_ExpDE <- FALSE ## <--- change to TRUE if you need to force a
+                             ## reinstall of ExpDE (e.g., in case there are 
+                             ## bug fixes after the release of the CW).
+
+## DO NOT CHANGE ANYTHING ELSE IN THIS CODE BLOCK
+allowed.packages <- c("ggplot2", "multcomp", "devtools", "dplyr", "tidyr", "knitr")
+
+for (i in seq_along(allowed.packages)){
+  if(!(allowed.packages[i] %in% installed.packages()[, 1]) || force_reinstall_everything){
+    install.packages(allowed.packages[i], 
+                     dependencies = c("Depends", "Imports"),
+                     repos = "https://cloud.r-project.org")
+  }
+  library(allowed.packages[i], character.only = TRUE)
+}
+
+# Install assessment package "ExpDE" directly from github repository
+if(!("ExpDE" %in% installed.packages()[, 1]) || force_install_ExpDE || force_reinstall_everything){
+  devtools::install_github("fcampelo/ExpDE")
+}
+library("ExpDE", character.only = TRUE)
+
+knitr::opts_chunk$set(echo = TRUE, collapse=TRUE)
+ignore <- runif(1) # To initialise the PRNG
+
+cat("\nList of allowed packages (pre-loaded):\n", paste(allowed.packages, collapse="\n "), "\n ExpDE")
+```
+
+```{r checkID, echo=FALSE}
+if(!is.numeric(MY_STUDENT_ID)){
+  stop("MY_STUDENT_ID MUST BE YOUR VALID NUMERIC ID.")
+} 
+```
+
+*****
+
+:::{#prompt .message style="color: blue;"}
+In this task you will design, run, and analise an experiment comparing different 
+configurations of the DE algorithm for a class of problems of interest. 
+Here are the required statistical parameters for your experiment:
+
+```{r gen_exp_params1, echo=FALSE}
+## DO NOT CHANGE ANYTHING IN THIS CODE BLOCK
+## Running this code block will determine the desired statistical parameters 
+## of your comparative experiment.
+exp_pars <- get_exp_params_1(MY_STUDENT_ID)
+
+```
+
+Here are the methods you will compare in your experiment. You will be able to 
+pass method names directly to the data-generating function later in this 
+task.
+
+```{r gen_methods, echo = FALSE}
+## DO NOT CHANGE ANYTHING IN THIS CODE BLOCK
+methods <- gen_methods(MY_STUDENT_ID)
+method.names <- sapply(methods, \(x) x$MethodName)
+
+```
+:::
+
+*****
+
+# Question 1.1
+
+
+### 1.1.a.
+:::{#prompt .message style="color: blue;"}
+Enter the statistical hypotheses of your initial (omnibus) test for this task in the text block below. Provide a brief (less than 150 words) description of what is being tested.
+:::
+
+:::{#Q1_1_a .message style="color: black; border: 1px outset black; background-color: #eeeffe;"}
+There are 6 algorithm configurations to test, and each configuration has independent runs on each problem. Therefore, a one-way ANOVA is used to compute the mean loss for these algorithm configurations. 
+
+$$
+\text{Let }\mu_1,\ \mu_2,\ \mu_3,\ \mu_4,\ \mu_5,\ \mu_6 \text{ be the population mean losses of the algorithms}.
+$$
+
+$$
+H_0: \mu_1 = \mu_2 = \mu_3 = \mu_4 = \mu_5 = \mu_6
+$$
+
+$$
+H_1: \text{At least one mean loss among the group varies from the rest of the mean losses}
+$$
+:::
+
+*****
+
+### 1.1.b. 
+:::{#prompt .message style="color: blue;"}
+The name of the problem you should use for this item is automatically generated and stored in a variable called `my.problem`. 
+
+```{r, echo=FALSE}
+## DO NOT CHANGE ANYTHING IN THIS CODE BLOCK
+my.problem <- (paste0("Prob.", MY_STUDENT_ID, ".999"))
+```
+Below is an example of how to generate a single observation for your first method on the test problem `my.problem`. 
+
+```{r}
+## DO NOT CHANGE ANYTHING IN THIS CODE BLOCK
+x <- ExpDE2(method.name = method.names[1], problem.name = my.problem)
+my_obs <- log(x)
+my_obs
+```
+
+Adapt this code to generate the necessary number of observations (defined in your experimental parameters) for all of your test methods. Store your observations in a tidy data frame named `myres`, containing one observation per row and the following columns:
+
+- `Method` (containing the method name)
+- `Value` (containing the observation)
+
+Your data frame `myres` should have (nruns x number of methods) rows.
+:::
+
+
+```{r Q1_1_b}
+set.seed(MY_STUDENT_ID) ## <--- DO NOT CHANGE THIS LINE
+
+# ADD YOUR CODE HERE
+
+# Statistical parameters for this problem
+# Significant level
+alpha = exp_pars$alpha 
+
+# Minimally relevant effect size (MRES):
+d = exp_pars$mres
+
+# Desired statistical power for MRES (desired power)1-beta = 0.75
+beta = exp_pars$desired.power
+
+# Number of repeated runs for each method on each problem 
+nruns = exp_pars$nruns
+
+# method to generate data using EXPDE2 method, store it and return it as a dataframe 
+generate_data <- function(method_name, problem.name, nruns){
+  # list to store the generated values
+  gen.values = list()
+  
+  # loop the method.names 
+  for (i in method_name){
+    
+    # Replicate the data generation for nruns times using replicate method 
+    gen.list = replicate(nruns, {
+          # Invoke EXPDE2 to generate the data
+          x <- ExpDE2(method.name = i, problem.name = problem.name)
+          my_obs <- log(x)
+    })
+    
+    # Create a temp dataframe to store the generated values 
+    tmp_gen.df = data.frame(
+      Method = rep(i, nruns),
+      Value = as.numeric(gen.list)
+    )
+    
+    #Store the values in the list 
+    gen.values[[length(gen.values) + 1]] = tmp_gen.df
+  }
+  
+  # Bind the dataframe with the rows
+  gen_dataframe = bind_rows(gen.values)
+  
+  #return the dataframe 
+  return (gen_dataframe)
+}
+
+# Bind the list as single dataframe 
+myres = generate_data(
+  method_name = method.names, 
+  problem.name = my.problem, 
+  nruns = nruns
+)
+
+# Factor the Method to level it 
+myres$Method <- as.factor(myres$Method)
+
+## (DON'T FORGET THAT YOUR OBSERVATIONS SHOULD BE STORED IN A DATA FRAME CALLED 
+## myres WITH THE STRUCTURE DESCRIBED ABOVE).
+myres
+```
+
+*****
+
+### 1.1.c
+:::{#prompt .message style="color: blue;"}
+Estimate the mean loss and associated parametric confidence interval (at the significance level provided in your experimental parameters) for all methods. Store your results in a single dataframe called `myCIs01`, with the following columns: 
+
+- `Method` (containing the method name)
+- `Mean` (containing the sample estimate of the mean)
+- `CI.lower` (containing the estimated lower bound of the confidence interval)
+- `CI.upper` (containing the estimated upper bound of the confidence interval)
+:::
+
+```{r Q1_1_c_ci}
+# ADD YOUR CODE HERE
+# Significant level: alpha = 0.0
+# group by method name and find the mean & CI of for the generated values for each method
+# CI = X(s) +- [t(1-α/2,(N-1)) * (sd/sqrt(N))]
+myCIs01 = myres %>% group_by(Method) %>% summarise(
+  # Mean 
+  Mean = mean(Value),
+  # Lower CI = Mean - critical t value * SE 
+  CI.lower = t.test(Value, conf.level = 1 - alpha)$conf.int[1],
+  # Upper Mean + critical t value * SE
+  CI.upper = t.test(Value, conf.level = 1 - alpha)$conf.int[2]
+)
+
+## (DON'T FORGET THAT YOUR OUTPUT OBJECT SHOULD BE STORED IN A VARIABLE CALLED 
+## myCIs01).
+myCIs01
+```
+
+:::{#prompt .message style="color: blue;"}
+Generate a plot of the confidence intervals using ggplot2. You plot should have the methods on the y-axis and the values on the x-axis - something similar (not identical) to the figure in [this link](https://uob-my.sharepoint.com/:i:/g/personal/me24832_bristol_ac_uk/EYWqpYTKLd5IvNfo_Vy3H4MB1bFnZ2UxGOVfC9QPfLd2JA?e=b4HizP) (without the vertical dashed line):
+:::
+
+```{r Q1_1_c_plot, fig.align='center'}
+# ADD YOUR CODE HERE
+# Using the errorbar and point to plot the CI interval for each methods 
+myCIs01 %>% 
+  ggplot(aes(y = Method, xmin = CI.lower, xmax = CI.upper, x = Mean)) +      
+  geom_errorbar(width = 0.3) +
+  geom_point() + 
+  theme_light() + 
+  xlab("Value") + ylab("Method") +
+  ggtitle("Plot of the confidence intervals for each Methods")
+
+```
+
+*****
+
+### 1.1.d Statistical testing
+:::{#prompt .message style="color: blue;"}
+Use the code block below to perform the adequate statistical test, according to the instructions of the coursework descriptor. Store the statistical test object in a variable called `mytest01`. Echo the results of your test (using the `summary()` function, if applicable) to print the results.
+:::
+
+```{r Q1_1_d_code}
+# ADD YOUR CODE HERE
+# Adequate Statistical Test: Using ANOVA to test the mean, since there are 6 methods to compare and repeated runs for each method on each problem. 
+
+# Significant level 
+alpha
+
+# Fligner-Kileen test of equality of multiple variances of the method 
+fligner.test(Value ~ Method, data = myres)
+
+# Since the p-value from Fligner-Kileen test is greater than significant level, so using one-way ANOVA
+# Store the ANOVA test in mytest01  
+mytest01 = aov(Value ~ Method, data = myres)
+
+## (DON'T FORGET THAT THE OBJECT RETURNED BY THE STATISTICAL TEST FUNCTION 
+## SHOULD BE STORED IN A VARIABLE CALLED mytest01).
+summary(mytest01)
+```+++++++++
+
+:::{#prompt .message style="color: blue;"}
+Add a comment in the text block below (up to 100 words) indicating if your results were statistically significant, based on the observed p-value and your predefined significance level. 
+:::
+
+:::{#Q1_1_d_txt .message style="color: black; border: 1px outset black; background-color: #eeeffe;"}
+The results of the ANOVA conclude the mean of the methods is significantly different from the others, because the p-value is lesser then the significance level: alpha. 
+alpha = 0.04, p-value <= 2e-16 
+p-value < alpha, concludes the rejection of null hypothesis. 
+:::
+
+*****
+
+### 1.1.e Checking assumptions
+
+:::{#prompt .message style="color: blue;"}
+Provide a brief (less than 150 words) description and explanation of the statistical assumptions of the test used, as a bullet list:
+:::
+
+:::{#Q1_1_e_txt .message style="color: black; border: 1px outset black; background-color: #eeeeff;"}
+
+- Normality of the residues from the algorithms, ensure all the algorithms approximately follows the normal distributions.  
+- Equality of the variances of the algorithms residue across factors ensures, variablity across the algorithms are equal. 
+- Independence of the algorithms residue ensure the residues of the algorithms are correlated.  
+:::
+
+:::{#prompt .message style="color: blue;"}
+Generate residual plots which could be used to verify the remaining assumptions of your test (you can either use the default plotting methods of the statistical test, or generate the appropriate residual plots using, e.g., base R plots or ggplot2).
+:::
+
+
+```{r Q1_1_e_code, fig.align='center'}
+# ADD YOUR CODE HERE
+# To verify the remaining assumptions of the ANOVA, Plot the Values of each method with the QQ plot along with the QQ lines. 
+myres %>%
+  ggplot(aes(sample = Value)) + 
+  geom_qq() + 
+  geom_qq_line() + 
+  facet_wrap(.~Method) + 
+  theme_light() + 
+  ylab("Value") + 
+  theme(strip.text = element_text(colour = "black", face = "bold"))
+
+# Plot the violin with jitter plot to check the variances among the methods 
+myres %>% ggplot(aes(x = Method, y = Value, fill = Method)) + 
+  geom_violin(alpha = .2, show.legend = FALSE) + 
+  geom_jitter(width = .05, alpha = .25, show.legend = FALSE) + 
+  theme_light() + 
+  xlab("Method") + ylab("Value of the Method")  
+
+# Plot the results of ANOVA 
+plot(mytest01, pch = 16, cex = .5, las = 1)
+
+```
+
+*****
+
+### 1.1.f
+:::{#prompt .message style="color: blue;"}
+Perform a post-hoc Tukey test, using the multcomp package. Store the object returned by the function that executes the Tukey test in variable `myMHT1`. Use the `summary()` function to inspect the results of these comparisons.
+:::
+
+```{r Q1_1_f_mcp}
+# ADD YOUR CODE HERE
+# one-way ANOVA test results 
+summary(mytest01)
+
+# Invoke the method glht with the results of ANOVA with the group tukey and store it in myMHT1
+myMHT1 = glht(mytest01, linfct = mcp(Method = "Tukey"))
+
+## (DON'T FORGET THAT YOUR OUTPUT OBJECT SHOULD BE STORED IN A VARIABLE CALLED 
+## myMHT1).
+summary(myMHT1)
+```
+
+:::{#prompt .message style="color: blue;"}
+Extract the simultaneous confidence intervals of your Tukey test comparisons using function `confint()`, using the confidence level indicated by your specific experimental parameters. Store the object returned by `confint()` into a variable called myCIs02. Echo this object and inspect the table of confidence intervals.
+:::
+
+
+```{r Q1_1_f_ci}
+# ADD YOUR CODE HERE
+# Invoke the method confint to extract the CI of the methods and store it in myCIs02.
+myCIs02 = confint(myMHT1, level = 1 - alpha)
+
+## (DON'T FORGET THAT YOUR OUTPUT OBJECT SHOULD BE STORED IN A VARIABLE CALLED 
+## myCIs02).
+myCIs02
+```
+
+*****
+
+### 1.1.g
+:::{#prompt .message style="color: blue;"}
+Based on your point estimates obtained in item 1.1.c, what is the method that presents the best (i.e., the smallest) mean loss? Set the variable `best_method` below with the name of that method:
+:::
+
+```{r Q1_1_g_best}
+# ADD YOUR CODE HERE
+
+# Create a variable best_method and by calculating the mean of it, pull the smallest mean value and store the method of the smallest mean 
+best_method = myCIs01 %>% 
+    arrange(Mean) %>% 
+    slice(1) %>%
+    pull(Method) %>%
+    as.character()
+    
+ 
+## (DON'T FORGET THAT THE *NAME* OF THE BEST METHOD BASED ON THE POINT ESTIMATE OF THE MEAN SHOULD BE STORED IN A VARIABLE CALLED best_method).
+best_method
+```
+
+:::{#prompt .message style="color: blue;"}
+Based on the CIs you calculated after the Tukey tests, what is the confidence interval on the difference of the means between the best method above and the second-best one? Store your confidence interval in a single-row dataframe called `topComparison`, with the following columns: 
+
+- `Method1` (containing the name of the best method that you identified above)
+- `Method2` (containing the name of the second-best method)
+- `DiffMeans` (containing the estimated difference of means)
+- `CI.lower` (containing the estimated lower bound of the confidence interval)
+- `CI.upper` (containing the estimated upper bound of the confidence interval)
+:::
+
+```{r Q1_1_g_topcomparison}
+# ADD YOUR CODE HERE
+
+#  Store the it in tukey.result.ci 
+tukey.result.ci = myCIs02$confint
+
+# Convert it into the dataframe and store it in tukey.result.ci.df
+# Assign the DifferenceBetweenMethod as the column name
+tukey.result.ci.df = cbind(
+  DifferenceBetweenMethod = rownames(as.data.frame(tukey.result.ci)),
+  as.data.frame(tukey.result.ci)
+)
+rownames(tukey.result.ci.df) <- NULL
+
+
+# Get the second best method and store it in the sec.best 
+sec.best = myCIs01 %>% 
+    arrange(Mean) %>% 
+    slice(2) %>%
+    pull(Method) %>%
+    as.character()
+
+# Filter and Get the row of the best_method, sec.best and store it in best.row
+best.row = tukey.result.ci.df %>%
+  filter(sapply(strsplit(DifferenceBetweenMethod, "-"), function(x) (best_method %in% trimws(x)) && (sec.best %in% trimws(x))))
+
+# Get the mean difference, lower limit and upper limit. Store it in mean.diff, CI.low, CI.high 
+mean.diff = abs(best.row$Estimate)
+CI.low = abs(best.row$lwr)
+CI.high = abs(best.row$upr)
+
+# Create a single row dataframe with the above values and Store it in topComparison
+topComparison = data.frame(
+  # From the results, get Method1, Method2, DiffMeans, CI.lower & CI.upper
+  Method1 = best_method,
+  Method2 = sec.best,
+  DiffMeans = mean.diff,
+  CI.lower = CI.low,
+  CI.upper = CI.high
+)
+
+## (DON'T FORGET TO STORE YOUR RESULTS AS A SINGLE-ROW DATAFRAME CALLED topComparison ).
+topComparison
+```
+
+:::{#prompt .message style="color: blue;"}
+Using the pooled estimate of the residual variance provided by the omnibus method (item 1.1.d) and the estimated difference of means of the top two methods, calculate the observed standardised effect size (Cohen's d coefficient) between the best and second-best methods. Store this value as a variable called `CohenD`
+:::
+
+```{r Q1_1_g_cohenD}
+# ADD YOUR CODE HERE
+
+# Get the Residual Row from the Summary of ANOVA and store it in mytest01.Residual
+mytest01.Residual = summary(mytest01)[[1]]
+
+# Get the Square root of MSE and Store it in pooled.sd
+pooled.sd = sqrt(mytest01.Residual["Residuals", "Mean Sq"])
+
+# Calculate the CohenD by dividing the DiffMeans in topComparison and MSE 
+CohenD = abs(topComparison$DiffMeans) / pooled.sd
+
+## (DON'T FORGET TO STORE YOUR RESULTS AS A NUMERIC VARIABLE CALLED CohenD ).
+CohenD
+```
+
+:::{#prompt .message style="color: blue;"}
+Provide a brief comment (up to 150 words) on whether the best method (in terms of point estimate of mean loss) was significantly better than the second-best one at your predefined significance level, and comparing the observed value of the Cohen's D coefficient with the miminally relevant effect size indicated in your experimental parameters, $d*$ 
+:::
+
+:::{#Q1_1_g_txt .message style="color: black; border: 1px outset black; background-color: #eeeffe;"}
+The results of Cohen's d coefficient and point estimate of mean loss indicate "DE.2677834.F" is a better method for the further experiments, since the Cohen's d coefficient is greater than the MRES. The "DE.2677834.F" has an advantage over the "DE.2677834.D" and other methods in terms of mean loss, and CI does not cross the zero. 
+
+Cohen's d coefficient: d = 3.775807 for the methods "DE.2677834.F" and "DE.2677834.D" indicates "DE.2677834.F" differs from "DE.2677834.D" by an approximation of 3.78 of the standard deviation.
+:::
+
+*****
+*****
+
+## Question 1.2
+
+### 1.2.a
+:::{#prompt .message style="color: blue;"}
+Enter the statistical hypotheses of your initial (omnibus) test in for this task the text block below. Provide a brief (less than 150 words) description of what is being tested.
+:::
+
+:::{#Q1_1_a .message style="color: black; border: 1px outset black; background-color: #eeeffe;"}
+From the previous test, "DE.2677834.F" is the better method than the rest. A blocked ANOVA is used to evaluate the mean loss of the other candidate methods across different problems.
+
+$$\text{Let }\tau_a \text{, } \tau_b \text{, } \tau_c \text{, } \tau_d \text{, } \tau_e \text{ and } \tau_f \text{ be the true mean effect of the method on different problems.}$$ 
+
+$$\tau_i = \mu_i - \mu\text{ ,} \text{where i = a, b, c, d, e}$$
+
+$$H_0: \tau_i = 0 $$
+
+$$H_1: \text{At least one true mean effect among the group is not equal to zero.}$$
+:::
+
+*****
+
+### 1.2.b
+:::{#prompt .message style="color: blue;"}
+Based on the instructions provided in the coursework specs, calculate the required number of test problems necessary for your experiment to have the desired statistical properties. As a reminder, your experimental parameters are given by:
+
+```{r gen_exp_params1_replay, echo=FALSE}
+## DO NOT CHANGE ANYTHING IN THIS CODE BLOCK
+exp_pars <- get_exp_params_1(MY_STUDENT_ID)
+```
+
+Use the code block below to calculate your required number of problems, based on the experimental parameters above and the explicit instructions provided in the CW specs. Store your number of problems as a variable called `nprobs`.
+:::
+
+```{r Q1.2.b}
+# ADD YOUR CODE HERE
+
+# Required data to calculate the number of problems 
+# delta d
+delta.d = 0.65 
+
+# Standard deviation 
+sd = 1 
+
+# Significant level 
+si.level = 0.04
+
+# Number of comparisons
+num.comp = 5
+
+# si.level after the Bonferroni Correction
+si.level.bonferroniCorrection = si.level / num.comp
+
+# power of the test
+pow.test = 0.75
+
+# type of test 
+type.test = "paired"
+
+# alternative 
+alter.test = "two.sided"
+
+# Find the number of problems by invoking the method power.t.test() and store it in nprobs
+nprobs = ceiling(power.t.test(
+  delta = delta.d, 
+  sd = sd, 
+  sig.level = si.level.bonferroniCorrection,
+  power = pow.test, 
+  type = type.test, 
+  alternative = alter.test
+)$n)
+
+
+## (DON'T FORGET TO STORE YOUR RESULT AS A VARIABLE CALLED nprobs).
+nprobs
+```
+
+*****
+
+### 1.2.c
+:::{#prompt .message style="color: blue;"}
+The names of the problems you should use for this item are automatically generated and stored in a variable called `problem.names`. The dimensions of each test problem are stored in a variable called `problem.dimensions`.
+
+```{r gen_problems, echo = FALSE}
+## DO NOT CHANGE ANYTHING IN THIS CODE BLOCK
+if(exists("nprobs")){
+  problems <- gen_problems(MY_STUDENT_ID, nprobs = nprobs, echo = FALSE)
+  problem.names <- sapply(problems, \(x) x$ProblemName)
+  problem.dimensions <- sapply(problems, \(x) length(x$xmax))
+  problem.types      <- sapply(problems, \(x) x$name)
+} else {
+  warning("ATTENTION. VARIABLE nprobs NOT DEFINED PLEASE COMPLETE ITEM 1.2.b.")
+  problems <- gen_problems(1, nprobs = 2, echo = FALSE)
+  problem.names <- sapply(problems, \(x) x$ProblemName)
+  problem.dimensions <- sapply(problems, \(x) length(x$xmax))
+  problem.types      <- sapply(problems, \(x) x$name)
+}
+```
+
+Here's an example of how to generate a single observation for your first method on the first test problem `problem.names[1]`:
+
+```{r}
+## DO NOT CHANGE ANYTHING IN THIS CODE BLOCK
+x <- ExpDE2(method.name = method.names[1], problem.name = problem.names[1])
+my_obs <- log(x)
+my_obs
+```
+
+Adapt the code above to generate your experimental observations. The number of problems is defined by your `nprobs` and the number of repeated runs of each method on each problem is defined in your experimental parameters (nruns). Store your observations in a tidy data frame named `myres2`, containing one observation per row and the following columns: 
+
+- `Method` (containing the method name)
+- `Problem` (containing the problem name)
+- `Value` (containing the observation)
+- `Problem_type` (containing the problem type)
+- `Problem_dimension` (containing the problem dimension)
+
+Set the first three columns as **factor** variables. For column `Method`, set your reference method (the one defined as the best one in the preliminary tests, question 1.1.g) as the **reference** for that factor. The information on problem types and problem dimensions is available in vectors `problem.type` and `problem.dimension`, respectively.
+
+Your data frame `myres2` should have (nprobs x nruns x number of methods) rows
+:::
+
+
+```{r Q1_2_c, cache=TRUE}
+set.seed(MY_STUDENT_ID) ## <--- DO NOT CHANGE THIS LINE
+
+# ADD YOUR CODE HERE
+
+# method to generate data using EXPDE2 method, store it and return it as a dataframe 
+generate_data_extended <- function(
+    method_name, 
+    problem.name, 
+    nruns, 
+    problem.type, 
+    problem.dimension,
+    nprob
+    ){
+  
+  # list to store the generated values
+  gen.values = list()
+  
+  # Loop over the number of problems problems 
+  for (j in 1:nprob){
+    
+    # loop the method.names 
+    for (i in method_name){
+      
+      # Replicate the data generation for nruns times using replicate method 
+      gen.list = replicate(nruns, {
+            # Invoke EXPDE2 to generate the data
+            x <- ExpDE2(method.name = i, problem.name = problem.name[j])
+            my_obs <- log(x)
+      })
+      
+      # get the problem name, type and dimension 
+      problem.name.current = problem.name[j]
+      problem.type.current = problem.type[j]
+      problem.dimension.current = problem.dimension[j]
+      
+  
+      # Create a temp dataframe to store the generated values 
+      tmp_gen.df_extended = data.frame(
+        Method = rep(i, nruns),
+        Problem = rep(problem.name.current, nruns),
+        Value = as.numeric(gen.list),
+        Problem_type = rep(problem.type.current, nruns),
+        Problem_dimension = rep(problem.dimension.current, nruns)
+      )
+      
+      #Store the values in the list 
+      gen.values[[length(gen.values) + 1]] = tmp_gen.df_extended
+    }
+  }
+
+  # Bind the dataframe with the rows
+  gen_dataframe = bind_rows(gen.values)
+  
+  # factor the problem column 
+  gen_dataframe$Problem = factor(gen_dataframe$Problem)
+  
+  # factor the Problem type column 
+  gen_dataframe$Problem_type = factor(gen_dataframe$Problem_type)
+  
+  # factor the problem column and relevel with the best_method 
+  gen_dataframe$Method = relevel(factor(gen_dataframe$Method), ref = as.character(best_method))
+  
+  #return the dataframe 
+  return (gen_dataframe)
+}
+
+# Invoke generate_data_extended and store the results in myres2
+myres2 = generate_data_extended(
+    method_name = method.names, 
+    problem.name = problem.names, 
+    nruns = nruns, 
+    problem.type = problem.types, 
+    problem.dimension = problem.dimensions,
+    nprob = nprobs
+)
+
+## (DON'T FORGET THAT YOUR OBSERVATIONS SHOULD BE STORED IN A DATA FRAME CALLED 
+## myres2 WITH THE STRUCTURE DESCRIBED ABOVE).
+nrow(myres2) # 1800
+head(myres2)
+```
+
+*****
+
+### 1.2.d Statistical testing
+:::{#prompt .message style="color: blue;"}
+Use the code block below to perform the adequate statistical test, according to the instructions of the coursework descriptor. Store the statistical test object in a variable called `mytest02`, and use the `summary()` function to print the results.
+:::
+
+```{r Q1_2_d_code}
+# ADD YOUR CODE HERE
+# Adequate Statistical Test: To estimate whether at least one of the method's mean loss across problems,by using blocked ANOVA to test the mean with Problems and Methods. 
+
+# Significant level 
+alpha
+
+# Invoke aov with Method + Problem with the value and Store the ANOVA test in mytest02  
+mytest02 = aov(Value ~ Method + Problem, data = myres2)
+
+## (DON'T FORGET THAT THE OBJECT RETURNED BY THE STATISTICAL TEST FUNCTION 
+## SHOULD BE STORED IN A VARIABLE CALLED mytest02).
+summary(mytest02)
+```
+
+:::{#prompt .message style="color: blue;"}
+Add a comment in the text block below (up to 100 words) indicating if your results were statistically significant, based on the observed p-value and your predefined significance level.
+:::
+
+:::{#Q1_2_d_txt .message style="color: black; border: 1px outset black; background-color: #eeeffe;"}
+The results of the blocked ANOVA conclude the mean loss across each methods is significantly different from the others, because the p-value is lesser then the significance level: alpha. 
+alpha = 0.04, p-value <= 2e-16 
+p-value < alpha, concludes the rejection of null hypothesis.
+:::
+
+*****
+
+### 1.2.e
+:::{#prompt .message style="color: blue;"}
+Perform a post-hoc Dunnett test, using the multcomp package. Store the object returned by the function that executes the Tukey test in variable `myMHT2`. Use the `summary()` function to inspect the results of these comparisons.
+:::
+
+```{r Q1_2_e_mcp}
+# ADD YOUR CODE HERE
+
+# Invoke the method glht with the results of ANOVA with the group Dunnett and store it in myMHT2
+myMHT2 = glht(mytest02, linfct = mcp(Method = "Dunnett"))
+
+## (DON'T FORGET THAT YOUR OUTPUT OBJECT SHOULD BE STORED IN A VARIABLE CALLED 
+## myMHT2).
+summary(myMHT2)
+```
+
+:::{#prompt .message style="color: blue;"}
+Extract the simultaneous confidence intervals of your Dunnett test comparisons using function `confint()`, using the confidence level indicated by your specific experimental parameters. Store the object returned by `confint()` into a variable called myCIs03. Echo this object and inspect the table of confidence intervals.
+:::
+
+
+```{r Q1_2_e_ci}
+# ADD YOUR CODE HERE
+# Invoke the method confint to extract the CI of the methods and store it in myCIs03.
+myCIs03 = confint(myMHT2, level = 1 - alpha)
+
+
+## (DON'T FORGET THAT YOUR OUTPUT OBJECT SHOULD BE STORED IN A VARIABLE CALLED 
+## myCIs03).
+myCIs03
+```
+
+*****
+
+### 1.2.f
+:::{#prompt .message style="color: blue;"}
+Based on your results, which of the methods would recommend as the selected strategy for your company's needs? Is it the same one as the preliminary test indicated? Is there a second-best that is close enough to be worth mentioning? Use the text block below and add your comments on the results of this experiment (up to 300 words)
+:::
+
+:::{#Q1_2_f_txt .message style="color: black; border: 1px outset black; background-color: #eeeffe;"}
+Both the preliminary paired comparison and the full blocked ANOVA I conclude "DE.2677834.F" is the recommended strategy for the problem class to the company. The preliminary paired test showed the mean loss and CI are DE.2677834.F better than DE.2677834.D. The blocked ANOVA with Dunnett post-hoc concludes all the other candidate methods have higher mean loss than "DE.2677834.F". 
+
+Among the candidate methods, "DE.2677834.E" (Δ ≈ 0.19) is the significantly closest method to the best method, "DE.2677834.F", and could be considered a secondary option after the best method.
+:::
+
+:::{#prompt .message style="color: blue;"}
+Enter the name of your final method recommendation ("best method") as variable `best_final` below
+:::
+
+```{r 1_2_f_final}
+# ADD YOUR CODE HERE
+
+# Assign the best_method to the best_final variable
+best_final = best_method
+
+## (DON'T FORGET THAT THE NAME OF THE BEST METHOD SHOULD BE STORED AS VARIABLE
+## best_final).
+best_final
+```
+
+*****
+*****
+
+### =========== End of Task I ===========
